@@ -14,6 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -117,6 +120,18 @@ public class SocAiTriageServer {
                 appendAudit(auditoria, "GUARDRAIL DE SEVERIDAD: Wazuh reporta rule.level=" + ruleLevel
                         + ", pero el modelo sugirio '" + severidad + "'. Se elevo automaticamente a ALTA.");
                 severidad = "ALTA";
+                falsoPositivo = "false";
+                guardrailActivado = true;
+            }
+
+            // 1b. Guardia determinista para severidad MEDIA (rule.level 7-9)
+            if (ruleLevel >= 7 && ruleLevel <= 9 && (severidad.equalsIgnoreCase("BAJA")
+                    || severidad.equalsIgnoreCase("INFORMATIVA")
+                    || severidad.equalsIgnoreCase("INFORMACIÓN")
+                    || severidad.equalsIgnoreCase("NO_DETERMINADA"))) {
+                appendAudit(auditoria, "GUARDRAIL DE SEVERIDAD: Wazuh reporta rule.level=" + ruleLevel
+                        + ", pero el modelo sugirio '" + severidad + "'. Se elevo automaticamente a MEDIA.");
+                severidad = "MEDIA";
                 falsoPositivo = "false";
                 guardrailActivado = true;
             }
@@ -283,7 +298,7 @@ public class SocAiTriageServer {
                 + "table{width:100%;border-collapse:collapse;}th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0;}"
                 + "pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow-x:auto;font-size:12px;}</style></head><body>"
                 + "<div class=\"card\"><h1>Reporte de Triage SOC (Nivel 1)</h1>"
-                + "<p><strong>Generado:</strong> " + Instant.now()
+                + "<p><strong>Generado:</strong> " + ZonedDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss"))
                 + " &nbsp;|&nbsp; <strong>Modelo:</strong> " + escapeHtml(ollamaModel)
                 + " &nbsp;|&nbsp; <strong>Latencia:</strong> " + latencyMs + " ms"
                 + " &nbsp;|&nbsp; <span class=\"badge\">" + escapeHtml(severidad) + "</span></p>"
