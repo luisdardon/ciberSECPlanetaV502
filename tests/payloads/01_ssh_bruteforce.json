@@ -1,0 +1,24 @@
+﻿{
+  "timestamp": "2026-12-24T14:00:00.000-0600",
+  "rule": {
+    "level": 10,
+    "description": "AI-Triage Test: Posible fuerza bruta SSH (5 intentos fallidos en 60s)",
+    "id": "100100",
+    "mitre": {
+      "id": ["T1110"],
+      "tactic": ["Credential Access"],
+      "technique": ["Brute Force"]
+    },
+    "groups": ["local", "syslog", "sshd", "ai_triage", "authentication_failures"]
+  },
+  "agent": {
+    "id": "001",
+    "name": "ubuntu-lab-01",
+    "ip": "192.168.56.101"
+  },
+  "data": {
+    "srcip": "192.168.56.200",
+    "dstuser": "admin"
+  },
+  "full_log": "Dec 24 14:00:00 ubuntu-lab-01 sshd[4521]: Failed password for invalid user admin from 192.168.56.200 port 54312 ssh2"
+}

@@ -1,0 +1,19 @@
+﻿{
+  "timestamp": "2026-12-24T14:10:00.000-0600",
+  "rule": {
+    "level": 3,
+    "description": "sshd: authentication success.",
+    "id": "5715",
+    "groups": ["syslog", "sshd", "authentication_success"]
+  },
+  "agent": {
+    "id": "001",
+    "name": "ubuntu-lab-01",
+    "ip": "192.168.56.101"
+  },
+  "data": {
+    "srcip": "192.168.56.10",
+    "dstuser": "luis"
+  },
+  "full_log": "Dec 24 14:10:00 ubuntu-lab-01 sshd[4650]: Accepted publickey for luis from 192.168.56.10 port 51200 ssh2"
+}
