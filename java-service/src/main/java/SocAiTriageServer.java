@@ -48,7 +48,7 @@ public class SocAiTriageServer {
         server.setExecutor(null);
         server.start();
 
-        System.out.printf("SOC AI Triage Server v2.1 escuchando en http://%s:%d%n", host, port);
+        System.out.printf("SOC AI Triage Server v2.4 escuchando en http://%s:%d%n", host, port);
         System.out.printf("Ollama endpoint: %s (modelo: %s, timeout: %ds)%n", ollamaUrl, ollamaModel, timeoutSeconds);
     }
 
@@ -63,7 +63,7 @@ public class SocAiTriageServer {
     }
 
     private static void handleHealth(HttpExchange exchange) throws IOException {
-        sendResponse(exchange, 200, "application/json", "{\"status\":\"ok\",\"version\":\"2.1\"}");
+        sendResponse(exchange, 200, "application/json", "{\"status\":\"ok\",\"version\":\"2.4\"}");
     }
 
     private static void handleTriage(HttpExchange exchange) throws IOException {
@@ -84,6 +84,12 @@ public class SocAiTriageServer {
         String sanitizedAlert = sanitizeLog(rawPayload, 4000);
         int ruleLevel = extractRuleLevel(sanitizedAlert);
         String wazuhMitre = extractMitreId(sanitizedAlert);
+        String agentName = extractNestedString(sanitizedAlert, "agent", "name");
+        String agentIp = extractNestedString(sanitizedAlert, "agent", "ip");
+        String srcIp = extractNestedString(sanitizedAlert, "data", "srcip");
+        if (agentName == null || agentName.isBlank()) agentName = "N/A";
+        if (agentIp == null || agentIp.isBlank()) agentIp = "N/A";
+        if (srcIp == null || srcIp.isBlank()) srcIp = "N/A";
         boolean injectionPatternDetected = detectInjectionPattern(sanitizedAlert);
 
         String prompt = buildHardenedPrompt(sanitizedAlert, ruleLevel, wazuhMitre);
@@ -162,7 +168,7 @@ public class SocAiTriageServer {
             }
 
             Path reportFile = saveHtmlReport(sanitizedAlert, ruleLevel, wazuhMitre, severidad, resumen,
-                    mitreFinal, falsoPositivo, recomendacion, auditoria.toString(), modelText, latencyMs);
+                    mitreFinal, falsoPositivo, recomendacion, auditoria.toString(), modelText, latencyMs, agentName, agentIp, srcIp);
 
             String jsonReply = String.format(
                     "{\"status\":\"ok\",\"report\":\"%s\",\"severidad\":\"%s\",\"mitre_final\":\"%s\",\"guardrail_activado\":%s,\"injection_detectada\":%s,\"latencia_ms\":%d}",
@@ -275,7 +281,7 @@ public class SocAiTriageServer {
     private static Path saveHtmlReport(String alert, int ruleLevel, String wazuhMitre,
                                        String severidad, String resumen, String mitreFinal,
                                        String falsoPositivo, String recomendacion,
-                                       String alertaAuditoria, String rawModelJson, long latencyMs) throws IOException {
+                                       String alertaAuditoria, String rawModelJson, long latencyMs, String agentName, String agentIp, String srcIp) throws IOException {
         String filename = "triage-report-" + Instant.now().toEpochMilli() + ".html";
         Path file = outputDir.resolve(filename);
         String badgeColor = switch (severidad.toUpperCase()) {
@@ -297,13 +303,23 @@ public class SocAiTriageServer {
                 + ".badge{display:inline-block;padding:4px 12px;border-radius:999px;color:#fff;font-weight:bold;background:" + badgeColor + ";}"
                 + "table{width:100%;border-collapse:collapse;}th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0;}"
                 + "pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow-x:auto;font-size:12px;}</style></head><body>"
-                + "<div class=\"card\"><h1>Reporte de Triage SOC (Nivel 1)</h1>"
-                + "<p><strong>Generado:</strong> " + ZonedDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss"))
+                + "<div class=\"card\">"
+                + "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;\">"
+                + "<h1 style=\"margin:0;\">Reporte de Triage SOC (Nivel 1)</h1>"
+                + "<span class=\"badge\" style=\"font-size:14px;padding:6px 16px;white-space:nowrap;\">" + escapeHtml(severidad) + "</span>"
+                + "</div>"
+                + "<p style=\"margin:4px 0;font-size:13px;color:#475569;\">"
+                + "<strong>Generado:</strong> " + ZonedDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss"))
                 + " &nbsp;|&nbsp; <strong>Modelo:</strong> " + escapeHtml(ollamaModel)
-                + " &nbsp;|&nbsp; <strong>Latencia:</strong> " + latencyMs + " ms"
-                + " &nbsp;|&nbsp; <span class=\"badge\">" + escapeHtml(severidad) + "</span></p>"
+                + " &nbsp;|&nbsp; <strong>Latencia:</strong> " + latencyMs + " ms</p>"
+                + "<p style=\"margin:4px 0 0 0;font-size:13px;color:#334155;\">"
+                + "<strong>Agente:</strong> " + escapeHtml(agentName) + " (" + escapeHtml(agentIp) + ")"
+                + (!"N/A".equals(srcIp) ? " &nbsp;|&nbsp; <strong>IP Origen:</strong> " + escapeHtml(srcIp) : "")
+                + "</p>"
                 + auditBlock
                 + "<table><tr><th>Campo</th><th>Valor</th></tr>"
+                + "<tr><td>Agente / IP Afectada</td><td>" + escapeHtml(agentName) + " (" + escapeHtml(agentIp) + ")</td></tr>"
+                + "<tr><td>IP Origen (srcip)</td><td>" + escapeHtml(srcIp) + "</td></tr>"
                 + "<tr><td>Nivel de Regla Wazuh</td><td>" + ruleLevel + "</td></tr>"
                 + "<tr><td>MITRE (Wazuh)</td><td>" + escapeHtml(wazuhMitre) + "</td></tr>"
                 + "<tr><td>MITRE (Final Verificado)</td><td>" + escapeHtml(mitreFinal) + "</td></tr>"
@@ -317,6 +333,12 @@ public class SocAiTriageServer {
 
         Files.writeString(file, html, StandardCharsets.UTF_8);
         return file;
+    }
+
+    private static String extractNestedString(String json, String parentKey, String childKey) {
+        Matcher pm = Pattern.compile("\"" + Pattern.quote(parentKey) + "\"\\s*:\\s*\\{([^}]*)\\}").matcher(json);
+        if (!pm.find()) return null;
+        return extractJsonStringField(pm.group(1), childKey);
     }
 
     private static String escapeJson(String s) {
