@@ -1,0 +1,54 @@
+﻿#!/usr/bin/env python3
+"""
+Conector Wazuh integratord -> Servicio Java SOC AI Triage
+Uso en Wazuh: /var/ossec/integrations/custom-ai-triage
+Variables de entorno o argumentos enviados por ossec.conf:
+  sys.argv[1] = ruta al archivo JSON de la alerta
+  sys.argv[2] = api_key (token Bearer configurado en ossec.conf)
+  sys.argv[3] = hook_url (ej. http://127.0.0.1:8080/api/v1/triage)
+"""
+import json
+import sys
+import urllib.request
+import urllib.error
+
+
+def main():
+    if len(sys.argv) < 4:
+        sys.exit(1)
+
+    alert_file = sys.argv[1]
+    api_key = sys.argv[2]
+    hook_url = sys.argv[3]
+
+    try:
+        with open(alert_file, "r", encoding="utf-8") as f:
+            alert_data = json.load(f)
+    except Exception as exc:
+        print(f"Error leyendo alerta {alert_file}: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    payload = json.dumps(alert_data).encode("utf-8")
+    req = urllib.request.Request(
+        hook_url,
+        data=payload,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "wazuh-ai-triage-connector/1.0",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            if resp.status not in (200, 201, 202):
+                print(f"Respuesta inesperada del servicio Java: {resp.status}", file=sys.stderr)
+                sys.exit(1)
+    except urllib.error.URLError as exc:
+        print(f"No se pudo conectar a {hook_url}: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

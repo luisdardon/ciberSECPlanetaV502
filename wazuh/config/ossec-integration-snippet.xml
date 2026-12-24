@@ -1,0 +1,10 @@
+@'
+<!-- Pegar dentro de <ossec_config> en /var/ossec/etc/ossec.conf -->
+<integration>
+  <name>custom-ai-triage</name>
+  <hook_url>http://IP_DEL_SERVICIO_JAVA:8080/api/v1/triage</hook_url>
+  <api_key>REEMPLAZAR_CON_TOKEN_SEGURO</api_key>
+  <level>10</level>
+  <alert_format>json</alert_format>
+</integration>
+'@ | Set-Content -Path "wazuh/config/ossec-integration-snippet.xml" -Encoding UTF8
