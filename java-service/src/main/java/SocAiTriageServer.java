@@ -48,7 +48,7 @@ public class SocAiTriageServer {
         server.setExecutor(null);
         server.start();
 
-        System.out.printf("SOC AI Triage Server v2.4 escuchando en http://%s:%d%n", host, port);
+        System.out.printf("SOC AI Triage Server v2.5 escuchando en http://%s:%d%n", host, port);
         System.out.printf("Ollama endpoint: %s (modelo: %s, timeout: %ds)%n", ollamaUrl, ollamaModel, timeoutSeconds);
     }
 
@@ -63,7 +63,7 @@ public class SocAiTriageServer {
     }
 
     private static void handleHealth(HttpExchange exchange) throws IOException {
-        sendResponse(exchange, 200, "application/json", "{\"status\":\"ok\",\"version\":\"2.4\"}");
+        sendResponse(exchange, 200, "application/json", "{\"status\":\"ok\",\"version\":\"2.5\"}");
     }
 
     private static void handleTriage(HttpExchange exchange) throws IOException {
@@ -302,7 +302,7 @@ public class SocAiTriageServer {
                 + ".card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:20px;margin-bottom:16px;}"
                 + ".badge{display:inline-block;padding:4px 12px;border-radius:999px;color:#fff;font-weight:bold;background:" + badgeColor + ";}"
                 + "table{width:100%;border-collapse:collapse;}th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0;}"
-                + "pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow-x:auto;font-size:12px;}</style></head><body>"
+                + ".callout-resumen{background:#f0f9ff;border-left:4px solid #0284c7;padding:12px 14px;border-radius:6px;margin:14px 0 10px 0;}.callout-rec{background:#f0fdf4;border-left:4px solid #16a34a;padding:12px 14px;border-radius:6px;margin:10px 0 14px 0;}.callout-rec-warn{background:#fef2f2;border-left:4px solid #dc2626;padding:12px 14px;border-radius:6px;margin:10px 0 14px 0;}.callout-title{font-size:12px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin:0 0 4px 0;color:#334155;}pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow-x:auto;font-size:12px;}</style></head><body>"
                 + "<div class=\"card\">"
                 + "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;\">"
                 + "<h1 style=\"margin:0;\">Reporte de Triage SOC (Nivel 1)</h1>"
@@ -324,9 +324,11 @@ public class SocAiTriageServer {
                 + "<tr><td>MITRE (Wazuh)</td><td>" + escapeHtml(wazuhMitre) + "</td></tr>"
                 + "<tr><td>MITRE (Final Verificado)</td><td>" + escapeHtml(mitreFinal) + "</td></tr>"
                 + "<tr><td>¿Falso Positivo?</td><td>" + escapeHtml(falsoPositivo) + "</td></tr>"
-                + "<tr><td>Resumen</td><td>" + escapeHtml(resumen) + "</td></tr>"
-                + "<tr><td>Recomendación Segura</td><td>" + escapeHtml(recomendacion) + "</td></tr>"
-                + "</table></div>"
+                
+                + "</table>"
+                + "<div class=\"callout-resumen\"><p class=\"callout-title\">Resumen del Evento</p><p style=\"margin:0;color:#0f172a;\">" + escapeHtml(resumen) + "</p></div>"
+                + "<div class=\"" + (alertaAuditoria.isEmpty() ? "callout-rec" : "callout-rec-warn") + "\"><p class=\"callout-title\">Recomendación Segura (SOC L1)</p><p style=\"margin:0;color:#0f172a;font-weight:500;\">" + escapeHtml(recomendacion) + "</p></div>"
+                + "</div>"
                 + "<div class=\"card\"><h2>JSON Crudo del Modelo (Auditoría)</h2><pre>" + escapeHtml(rawModelJson) + "</pre></div>"
                 + "<div class=\"card\"><h2>Alerta Original Sanitizada</h2><pre>" + escapeHtml(alert) + "</pre></div>"
                 + "</body></html>";
